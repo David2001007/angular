@@ -2,70 +2,91 @@ import { Component, OnInit, inject } from '@angular/core';
 import { ProdutoService } from '../../services/produto-service';
 import { ProdutoModel } from '../../models/produtoModel';
 import { FormsModule } from '@angular/forms';
+import { LojaService } from '../../services/loja-service';
+import { LojaModel } from '../../models/lojaModel';
+import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-produto-component',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CommonModule],
   templateUrl: './produto-component.html',
   styleUrls: ['./produto-component.css']
 })
 export class ProdutoComponent implements OnInit {
 
   private service = inject(ProdutoService);
+  private lojaService = inject(LojaService);
 
-  produtos: ProdutoModel[]=[];
+  produtos: ProdutoModel[] = [];
+  lojas: LojaModel[] = []; 
+
   novoNome = '';
   novoPreco = '';
   novoDescricao = '';
+  novaLojaId = ''; 
+
   erro = '';
   sucesso = '';
-  editarItem : ProdutoModel | null = null;
-
+  editarItem: ProdutoModel | null = null;
   loading = false;
 
-  ngOnInit(){
+  ngOnInit() {
     this.carregar();
+    this.carregarLojas();
   }
 
-  carregar(){
+  carregar() {
     this.loading = true;
-    this.service.listar()
-      //Faz a inscrição para reagir ao resultado do Observable
-      .subscribe({
-        next: item => {
-          this.produtos = item;
-          this.loading = false;
-        },
-        error: e => {
-          this.erro = e.message;
-          this.loading = false;
-        }
-      })
+    this.service.listar().subscribe({
+      next: item => {
+        this.produtos = item;
+        this.loading = false;
+      },
+      error: e => {
+        this.erro = e.message;
+        this.loading = false;
+      }
+    });
   }
 
-  adicionar(){
-    this.erro='';
+  carregarLojas() {
+    this.lojaService.listar().subscribe({
+      next: item => {
+        this.lojas = item;
+      },
+      error: e => this.erro = e.message
+    });
+  }
+  
+  adicionar() {
+    this.erro = '';
     const precoNum = Number(this.novoPreco);
-    if(!this.novoNome.trim()) {
-      this.erro = 'Informe o nome'
+
+    if (!this.novoNome.trim()) {
+      this.erro = 'Informe o nome';
       return;
     }
-    if(!this.novoDescricao.trim()) {
-      this.erro = 'Informe a descrição'
+    if (!this.novoDescricao.trim()) {
+      this.erro = 'Informe a descrição';
       return;
     }
-    if(Number.isNaN(precoNum) || precoNum <= 0) {
-      this.erro = 'Informe  um preço inválido';
+    if (Number.isNaN(precoNum) || precoNum <= 0) {
+      this.erro = 'Informe um preço válido';
+      return;
+    }
+    if (!this.novaLojaId) {
+      this.erro = 'Selecione uma loja';
       return;
     }
 
-    const payload : ProdutoModel={
-      id :'',
-      nome : this.novoNome,
-      descricao : this.novoDescricao,
-      preco : precoNum
-    }
+    const payload: ProdutoModel = {
+      id: '',
+      nome: this.novoNome,
+      descricao: this.novoDescricao,
+      preco: precoNum,
+      lojaId: this.novaLojaId 
+    };
 
     this.loading = true;
     this.service.adicionar(payload).subscribe({
@@ -75,21 +96,20 @@ export class ProdutoComponent implements OnInit {
         this.novoNome = '';
         this.novoDescricao = '';
         this.novoPreco = '';
+        this.novaLojaId = '';
         this.carregar();
-
         setTimeout(() => this.sucesso = '', 3000);
       },
-        error: (e) => {
-          this.erro = e.message || 'Falha ao salva o produto';
-          this.loading = false;
-        }
-      })
+      error: (e) => {
+        this.erro = e.message || 'Falha ao salvar o produto';
+        this.loading = false;
+      }
+    });
   }
 
-
-  remover(id: string){
+  remover(id: string) {
     this.service.remover(id).subscribe({
-      next: (msg: string) =>{
+      next: (msg: string) => {
         this.sucesso = msg || "Produto removido com sucesso";
         this.carregar();
         setTimeout(() => this.sucesso = '', 3000);
@@ -97,17 +117,17 @@ export class ProdutoComponent implements OnInit {
       error: e => {
         this.erro = e.message || "Deu ruim";
       }
-    })
+    });
   }
 
-  salvarEdicao(){
-    if (!this.editarItem?.id){
+  salvarEdicao() {
+    if (!this.editarItem?.id) {
       return;
     }
     this.loading = true;
     this.service.editar(this.editarItem.id, this.editarItem).subscribe({
       next: result => {
-        if(result){
+        if (result) {
           this.carregar();
           this.sucesso = 'Produto atualizado com sucesso';
           setTimeout(() => this.sucesso = '', 3000);
